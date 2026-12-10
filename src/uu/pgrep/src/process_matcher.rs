@@ -52,6 +52,22 @@ pub struct Settings {
     pub ignore_ancestors: bool,
 }
 
+/// Parse the command line like `Command::try_get_matches_from`, but exit with
+/// status 2 on a usage error (invalid value, unknown option), as procps-ng does.
+pub fn parse_args(
+    cmd: clap::Command,
+    args: impl IntoIterator<Item = impl Into<std::ffi::OsString> + Clone>,
+) -> UResult<ArgMatches> {
+    match cmd.try_get_matches_from(args) {
+        Ok(matches) => Ok(matches),
+        Err(e) if e.exit_code() == 0 => Err(e.into()),
+        Err(e) => {
+            e.print()?;
+            Err(uucore::error::ExitCode::new(2))
+        }
+    }
+}
+
 pub fn get_match_settings(matches: &ArgMatches) -> UResult<Settings> {
     let pattern = try_get_pattern_from(matches)?;
     let regex = Regex::new(&pattern).map_err(|e| USimpleError::new(2, e.to_string()))?;
@@ -116,6 +132,17 @@ pub fn get_match_settings(matches: &ArgMatches) -> UResult<Settings> {
         logpidfile: matches.get_flag("logpidfile"),
         ignore_ancestors: matches.get_flag("ignore-ancestors"),
     };
+
+    if settings.logpidfile && settings.pidfile.is_none() {
+        return Err(USimpleError::new(
+            2,
+            format!(
+                "-L without -F makes no sense\n\
+                 Try `{} --help' for more information.",
+                uucore::util_name()
+            ),
+        ));
+    }
 
     if !settings.newest
         && !settings.oldest

@@ -50,7 +50,7 @@ fn test_too_many_patterns() {
 
 #[test]
 fn test_invalid_arg() {
-    new_ucmd!().arg("--definitely-invalid").fails().code_is(1);
+    new_ucmd!().arg("--definitely-invalid").fails().code_is(2);
 }
 
 #[test]
@@ -441,7 +441,7 @@ fn test_invalid_username() {
     new_ucmd!()
         .arg("--uid=DOES_NOT_EXIST")
         .fails()
-        .code_is(1)
+        .code_is(2)
         .stderr_contains("invalid user name");
 }
 
@@ -451,7 +451,7 @@ fn test_invalid_group_name() {
     new_ucmd!()
         .arg("--group=DOES_NOT_EXIST")
         .fails()
-        .code_is(1)
+        .code_is(2)
         .stderr_contains("invalid group name");
 }
 
@@ -767,4 +767,21 @@ fn test_pool_workqueue_release() {
         .arg("pool_workqueue_release")
         .succeeds()
         .stdout_matches(&Regex::new(MULTIPLE_PIDS).unwrap());
+}
+
+#[test]
+fn test_invalid_option_value_exits_with_2() {
+    for args in [&["-g", "abc"][..], &["-P", "abc"], &["-s", "abc", "x"], &["--bogus"]] {
+        new_ucmd!().args(args).fails().code_is(2).no_stdout();
+    }
+}
+
+#[test]
+fn test_logpidfile_without_pidfile() {
+    new_ucmd!()
+        .args(&["-L", "x"])
+        .fails()
+        .code_is(2)
+        .no_stdout()
+        .stderr_contains("-L without -F makes no sense");
 }
